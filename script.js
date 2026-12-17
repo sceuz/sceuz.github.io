@@ -1,247 +1,181 @@
-const header = document.querySelector('[data-header]');
-const nav = document.querySelector('[data-nav]');
-const menuToggle = document.querySelector('[data-menu-toggle]');
-const navLinks = [...document.querySelectorAll('[data-nav] a')];
-const sections = [...document.querySelectorAll('main section[id]')];
-const scrollProgress = document.querySelector('[data-scroll-progress]');
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const parallaxRoot = document.querySelector('[data-parallax-root]');
-const parallaxAtmosphere = parallaxRoot?.querySelector('.hero-atmosphere');
-const translate = (value) => window.portfolioI18n?.t(value) || value;
-
-const closeMenu = ({ returnFocus = false } = {}) => {
-  menuToggle?.setAttribute('aria-expanded', 'false');
-  nav?.classList.remove('is-open');
-  document.body.classList.remove('menu-open');
-  const menuLabel = menuToggle?.querySelector('.sr-only');
-  if (menuLabel) menuLabel.textContent = translate('Открыть меню');
-  if (returnFocus) menuToggle?.focus();
-};
-
-let viewportFrame = 0;
-const updateViewportState = () => {
-  header?.classList.toggle('is-scrolled', window.scrollY > 12);
-  if (scrollProgress) {
-    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
-    scrollProgress.style.transform = `scaleX(${progress})`;
-  }
-  if (parallaxAtmosphere && !reducedMotion.matches) {
-    const heroHeight = Math.max(parallaxRoot?.offsetHeight || window.innerHeight, 1);
-    const heroScroll = Math.min(1, Math.max(0, window.scrollY / heroHeight));
-    parallaxAtmosphere.style.setProperty('--ps', heroScroll.toFixed(4));
-  }
-  viewportFrame = 0;
-};
-const requestViewportUpdate = () => {
-  if (!viewportFrame) viewportFrame = window.requestAnimationFrame(updateViewportState);
-};
-updateViewportState();
-window.addEventListener('scroll', requestViewportUpdate, { passive: true });
-window.addEventListener('resize', requestViewportUpdate, { passive: true });
-
-let parallaxFrame = 0;
-const parallaxPointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
-const renderParallax = () => {
-  parallaxPointer.x += (parallaxPointer.targetX - parallaxPointer.x) * .12;
-  parallaxPointer.y += (parallaxPointer.targetY - parallaxPointer.y) * .12;
-  parallaxAtmosphere?.style.setProperty('--px', parallaxPointer.x.toFixed(4));
-  parallaxAtmosphere?.style.setProperty('--py', parallaxPointer.y.toFixed(4));
-  const distance = Math.abs(parallaxPointer.targetX - parallaxPointer.x) + Math.abs(parallaxPointer.targetY - parallaxPointer.y);
-  if (distance > .002 && !reducedMotion.matches) {
-    parallaxFrame = window.requestAnimationFrame(renderParallax);
-  } else {
-    parallaxPointer.x = parallaxPointer.targetX;
-    parallaxPointer.y = parallaxPointer.targetY;
-    parallaxAtmosphere?.style.setProperty('--px', parallaxPointer.x.toFixed(4));
-    parallaxAtmosphere?.style.setProperty('--py', parallaxPointer.y.toFixed(4));
-    parallaxFrame = 0;
-  }
-};
-const requestParallaxRender = () => {
-  if (!parallaxFrame && !reducedMotion.matches) parallaxFrame = window.requestAnimationFrame(renderParallax);
-};
-parallaxRoot?.addEventListener('pointermove', (event) => {
-  if (reducedMotion.matches || event.pointerType === 'touch') return;
-  const rect = parallaxRoot.getBoundingClientRect();
-  parallaxPointer.targetX = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - .5) * 2));
-  parallaxPointer.targetY = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - .5) * 2));
-  requestParallaxRender();
-}, { passive: true });
-parallaxRoot?.addEventListener('pointerleave', () => {
-  parallaxPointer.targetX = 0;
-  parallaxPointer.targetY = 0;
-  requestParallaxRender();
-});
-
-const resetParallax = () => {
-  if (!reducedMotion.matches) {
-    requestViewportUpdate();
-    return;
-  }
-  if (parallaxFrame) window.cancelAnimationFrame(parallaxFrame);
-  parallaxFrame = 0;
-  parallaxPointer.x = 0;
-  parallaxPointer.y = 0;
-  parallaxPointer.targetX = 0;
-  parallaxPointer.targetY = 0;
-  parallaxAtmosphere?.style.setProperty('--px', '0');
-  parallaxAtmosphere?.style.setProperty('--py', '0');
-  parallaxAtmosphere?.style.setProperty('--ps', '0');
-};
-if (typeof reducedMotion.addEventListener === 'function') reducedMotion.addEventListener('change', resetParallax);
-else reducedMotion.addListener(resetParallax);
-
-menuToggle?.addEventListener('click', () => {
-  const isOpen = menuToggle.getAttribute('aria-expanded') === 'true';
-  menuToggle.setAttribute('aria-expanded', String(!isOpen));
-  nav?.classList.toggle('is-open', !isOpen);
-  document.body.classList.toggle('menu-open', !isOpen);
-  const menuLabel = menuToggle.querySelector('.sr-only');
-  if (menuLabel) menuLabel.textContent = translate(isOpen ? 'Открыть меню' : 'Закрыть меню');
-  if (!isOpen) window.requestAnimationFrame(() => navLinks[0]?.focus());
-});
-
-navLinks.forEach((link) => link.addEventListener('click', () => {
-  closeMenu();
-}));
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && nav?.classList.contains('is-open')) closeMenu({ returnFocus: true });
-});
-
-window.addEventListener('resize', () => {
-  if (window.innerWidth > 1120) closeMenu();
-});
-
-if ('IntersectionObserver' in window) {
-  const revealObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-visible');
-        revealObserver.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.12 });
-  document.querySelectorAll('.reveal').forEach((element) => revealObserver.observe(element));
-} else {
-  document.querySelectorAll('.reveal').forEach((element) => element.classList.add('is-visible'));
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const root = document.documentElement;
+const en = () => root.lang === 'en';
+const txt = (ru, eng) => en() ? eng : ru;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const remember = (key, value) => {try{ localStorage.setItem('ag-'+key,value) }catch{}};
+const nav = $('#menu'), mobile = $('#mobile');
+function menu(on) {
+  mobile.setAttribute('aria-expanded', String(on));
+  nav.classList.toggle('active', on);
 }
-
-const counters = [...document.querySelectorAll('[data-count]')];
-const setCounterValue = (element, value) => {
-  const isEnglish = window.portfolioI18n?.getLanguage() === 'en';
-  const formatted = element.dataset.countFormat === 'spaces'
-    ? Math.round(value).toLocaleString(isEnglish ? 'en-US' : 'ru-RU').replace(/\u00a0/g, ' ')
-    : String(Math.round(value));
-  element.textContent = `${formatted}${element.dataset.countSuffix || ''}`;
-};
-const animateCounter = (element) => {
-  const target = Number(element.dataset.count);
-  if (!Number.isFinite(target) || element.dataset.counted === 'true') return;
-  element.dataset.counted = 'true';
-  element.setAttribute('aria-label', `${element.textContent.trim()}`);
-  if (reducedMotion.matches) {
-    setCounterValue(element, target);
-    return;
+mobile.onclick = () => menu(!nav.classList.contains('active'));
+document.addEventListener('click', e => {
+  if(!mobile.contains(e.target)) menu(false);
+});
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape' && nav.classList.contains('active')) {menu(false);mobile.focus()}
+});
+const navLinks = $$('nav a');
+function trackNav(){
+  const current = navLinks.filter(a=>$(a.hash).getBoundingClientRect().top<=135).pop();
+  const bottom = document.documentElement.scrollHeight-window.innerHeight-window.scrollY < 3;
+  for (const a of navLinks){
+    if (bottom ? a.hash === '#contacts' : a===current) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
   }
-  const duration = target > 1000 ? 1500 : 1050;
-  const start = performance.now();
-  const tick = (now) => {
-    const progress = Math.min(1, (now - start) / duration);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    setCounterValue(element, target * eased);
-    if (progress < 1) window.requestAnimationFrame(tick);
-  };
-  setCounterValue(element, 0);
-  window.requestAnimationFrame(tick);
-};
-
-if ('IntersectionObserver' in window) {
-  const counterObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      animateCounter(entry.target);
-      counterObserver.unobserve(entry.target);
-    });
-  }, { threshold: 0.45 });
-  counters.forEach((counter) => counterObserver.observe(counter));
-} else {
-  counters.forEach(animateCounter);
 }
-
-if ('IntersectionObserver' in window) {
-  const sectionObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      navLinks.forEach((link) => {
-        const isCurrent = link.getAttribute('href') === `#${entry.target.id}`;
-        link.classList.toggle('is-active', isCurrent);
-        if (isCurrent) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
+window.addEventListener('scroll',trackNav,{passive:true});
+$('#theme').onclick = () => {
+  root.dataset.theme = root.dataset.theme==='dark'?'light':'dark';
+  remember('theme-green',root.dataset.theme);
+};
+// V4.6 turntable. Only pre-rendered frames are included.
+const turn=$('#turn'), hand=$('#hand'), explode=$('#explode'), cap=$('#viewer figcaption');
+let step=0, exploded=false, busy=false, pointer=null;
+const memory=new Map();
+const src=(kind,i)=>'views/'+kind+String(i).padStart(2,'0')+'.webp';
+function precache(kind,i){
+  const key=src(kind,i);
+  if(!memory.has(key)){
+    const preload = new Image();
+    preload.src=key;
+    memory.set(key,preload);
+  }
+  return memory.get(key);
+}
+function neighbours(){
+  const kind=exploded?'x':'h';
+  for(let i=1;i<=3;i++){
+    precache(kind,(step+i)%36);
+    precache(kind,(step-i+36)%36);
+  }
+}
+function controls(){
+  explode.setAttribute('aria-pressed',String(exploded));
+  explode.querySelector('span').textContent=exploded?txt('Собрать','Assemble'):txt('Разобрать','Explode');
+  turn.setAttribute('aria-valuenow',step*10);
+  turn.setAttribute('aria-valuetext',step*10+'°');
+  $('#reset').title=txt('Исходный вид','Reset view');
+  turn.title=txt('Потяните, чтобы повернуть кисть','Drag to rotate the hand');
+  cap.textContent=exploded?txt('Кисть в разобранном виде','Exploded view'):txt('Кисть в сборе','Assembled hand');
+}
+function rotate(n){
+  if(busy)return;
+  step=(n%36+36)%36;
+  const file=src(exploded?'x':'h',step);
+  if(hand.getAttribute('src')!==file) hand.src=file;
+  neighbours();
+  controls();
+}
+async function setAssembly(state){
+  if(busy)return;
+  if(state===exploded){rotate(0);return}
+  pointer=null;
+  rotate(0);
+  busy=true;
+  const frames = Array.from({length:9},(_,i)=>precache('t',state?i+1:9-i));
+  const destination=precache(state?'x':'h',0);
+  try{
+    if(!reduced.matches){
+      await Promise.all([...frames,destination].map(i=>i.decode().catch(()=>{})));
+      const start=performance.now();
+      await new Promise(done=>{
+        function tick(t){
+          const k=Math.min(1,Math.max(0,(t-start)/510));
+          const pos=Math.floor((1-Math.cos(k*Math.PI))*5);
+          if(pos>0 && pos<10) hand.src=frames[pos-1].src;
+          if(k<1) requestAnimationFrame(tick);
+          else done();
+        }
+        requestAnimationFrame(tick);
       });
-    });
-  }, { rootMargin: '-42% 0px -48% 0px', threshold: 0 });
-  sections.forEach((section) => sectionObserver.observe(section));
+    }
+  }finally{busy=false;exploded=state;rotate(0)}
 }
-
-const pipelineDetail = document.querySelector('[data-pipeline-detail]');
-const pipelineIndex = document.querySelector('[data-pipeline-index]');
-const pipelineNodes = [...document.querySelectorAll('[data-pipeline-node]')];
-pipelineNodes.forEach((node) => node.addEventListener('click', () => {
-  pipelineNodes.forEach((item) => {
-    item.classList.remove('is-active');
-    item.setAttribute('aria-pressed', 'false');
-  });
-  node.classList.add('is-active');
-  node.setAttribute('aria-pressed', 'true');
-  if (pipelineDetail) pipelineDetail.textContent = node.dataset.detail;
-  if (pipelineIndex) pipelineIndex.textContent = `${String(pipelineNodes.indexOf(node) + 1).padStart(2, '0')} / ${String(pipelineNodes.length).padStart(2, '0')}`;
-  if (pipelineDetail && !reducedMotion.matches) {
-    pipelineDetail.animate(
-      [
-        { opacity: .25, transform: 'translateY(4px)' },
-        { opacity: 1, transform: 'translateY(0)' }
-      ],
-      { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }
-    );
-  }
-}));
-
-const copyButton = document.querySelector('[data-copy]');
-const copyStatus = document.querySelector('[data-copy-status]');
-copyButton?.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(copyButton.dataset.copy);
-    if (copyStatus) copyStatus.dataset.messageKey = 'Скопировано';
-    if (copyStatus) copyStatus.textContent = translate('Скопировано');
-  } catch {
-    if (copyStatus) copyStatus.dataset.messageKey = 'Скопируйте ayzatg@yandex.ru';
-    if (copyStatus) copyStatus.textContent = translate('Скопируйте ayzatg@yandex.ru');
-  }
-  window.setTimeout(() => {
-    if (copyStatus) {
-      copyStatus.textContent = '';
-      delete copyStatus.dataset.messageKey;
-    }
-  }, 2500);
+turn.addEventListener('pointerdown', e=>{
+  if(busy || e.button!==0 || !e.isPrimary)return;
+  pointer={id:e.pointerId,x:e.clientX,step};
+  turn.setPointerCapture(e.pointerId);
+  neighbours();
 });
-
-window.addEventListener('portfolio:languagechange', () => {
-  counters.forEach((counter) => {
-    const target = Number(counter.dataset.count);
-    if (Number.isFinite(target)) {
-      setCounterValue(counter, target);
-      counter.setAttribute('aria-label', counter.textContent.trim());
-    }
-  });
-  const activePipelineNode = pipelineNodes.find((node) => node.classList.contains('is-active'));
-  if (pipelineDetail && activePipelineNode) pipelineDetail.textContent = activePipelineNode.dataset.detail;
-  const menuLabel = menuToggle?.querySelector('.sr-only');
-  if (menuLabel) {
-    menuLabel.textContent = translate(nav?.classList.contains('is-open') ? 'Закрыть меню' : 'Открыть меню');
+turn.addEventListener('pointermove', e=>{
+  if(pointer && pointer.id===e.pointerId){
+    const shift=Math.round((e.clientX-pointer.x)/(turn.clientWidth/33));
+    if((pointer.step+shift+3600)%36!==step)rotate(pointer.step+shift);
   }
-  if (copyStatus?.dataset.messageKey) copyStatus.textContent = translate(copyStatus.dataset.messageKey);
 });
+for(const event of ['pointerup','lostpointercapture','pointercancel'])turn.addEventListener(event,()=>{pointer=null});
+turn.onkeydown = e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  if(e.key==='Home')rotate(0);
+  else if(e.key==='End')rotate(35);
+  else rotate(step+(['ArrowRight','ArrowUp'].includes(e.key)?1:-1));
+};
+$('.prev').onclick=()=>rotate(step-1);
+$('.next').onclick=()=>rotate(step+1);
+explode.onclick=()=>setAssembly(!exploded);
+$('#reset').onclick=()=>setAssembly(false);
+$('#openHand').onclick=()=>{if(!exploded)setAssembly(true);turn.focus({preventScroll:true})};
+$('#viewer').addEventListener('pointerenter',neighbours,{once:true});
+explode.addEventListener('pointerenter',()=>{for(let i=1;i<=9;i++)precache('t',i)},{once:true});
+// Source titles are kept in the language of publication.
+const publications = $$('#papers article'), search=$('#search'), year=$('#year'), more=$('#more');
+let expanded=false, kind='all';
+const kindButtons=$$('.pub-kind button');
+for (const b of kindButtons) b.onclick=()=>{
+  kind=b.dataset.kind; expanded=false;
+  kindButtons.forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+  displayPapers();
+};
+const norm=s=>s.toLowerCase().replace(/ё/g,'е').trim();
+const index=publications.map(p=>norm(p.textContent));
+function displayPapers(){
+  const words=norm(search.value).split(/\s+/);
+  const hits=publications.filter((p,i)=>(kind==="all"||p.dataset.kind===kind)&&(!year.value||p.dataset.year===year.value)&&words.every(w=>index[i].includes(w)));
+  const limit=expanded?hits.length:4;
+  for(const p of publications)p.hidden=!hits.includes(p)||hits.indexOf(p)>=limit;
+  $('.count').textContent=hits.length?Math.min(limit,hits.length)+txt(' из ',' of ')+hits.length:txt('Ничего не найдено','No results');
+  more.hidden=hits.length<=4;
+  more.setAttribute('aria-expanded',String(expanded));
+  more.querySelector('.icon').style.transform=expanded?'rotate(180deg)':'';
+  more.querySelector('[lang=ru]').textContent=expanded?'Свернуть':'Все публикации';
+  more.querySelector('[lang=en]').textContent=expanded?'Show less':'All publications';
+}
+more.onclick=()=>{expanded=!expanded;displayPapers();if(!expanded)$('#research').scrollIntoView()};
+search.oninput=year.onchange=()=>{expanded=false;displayPapers()};
+const paperLink=$('a[href="#publication-2"]');
+paperLink.onclick=()=>{year.value=search.value=''; kindButtons[1].click()};
+const labels=$$('[data-label]').map(el=>[el,el.getAttribute('aria-label')]);
+const alt=$$('[data-alt]').map(el=>[el,el.alt]);
+function language(){
+  $('#lang').textContent=txt('EN','RU');
+  $('#lang').setAttribute('aria-label',txt('Switch to English','Переключить на русский'));
+  document.title=txt('Айзат Гарафутдинов · Инженер по робототехнике','Aizat Garafutdinov · Robotics Engineer');
+  for(const [el,ru] of labels)el.setAttribute('aria-label',txt(ru,el.dataset.label));
+  for(const [el,ru] of alt)el.alt=txt(ru,el.dataset.alt);
+  search.placeholder=txt('Поиск по названию или автору','Search by title or author');
+  year.options[0].textContent=txt('Все годы','All years');
+  $$('.reel-dots a').forEach(el=>el.title=el.getAttribute('aria-label'));
+  displayPapers();controls();trackNav();
+}
+$('#lang').onclick=()=>{root.lang=txt('en','ru');remember('language',root.lang);language()};
+let noticeId;
+$('#copy').onclick=async()=>{
+  const address='ayzatg@yandex.ru';
+  let ok=false;
+  try {await navigator.clipboard.writeText(address);ok=true}catch{
+    const box=document.createElement('textarea');
+    box.value=address;box.className='sr';document.body.appendChild(box);box.select();
+    try{ok=document.execCommand('copy')}catch{}
+    box.remove();$('#copy').focus();
+  }
+  $('#notice').textContent=ok?txt('Адрес скопирован','Copied'):txt('Выделите адрес и скопируйте','Select and copy the address');
+  clearTimeout(noticeId);
+  noticeId=setTimeout(()=>{$('#notice').textContent=''},2600);
+};
+language();
 
-document.querySelector('.works-register')?.addEventListener('toggle', requestViewportUpdate);
